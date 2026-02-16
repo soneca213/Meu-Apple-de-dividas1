@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Meu Controle de Dívidas</title>
+    <style>
+        :root {
+            --primary: #6366f1;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --danger: #ef4444;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg);
+            color: var(--text);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 800px;
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 30px;
+        }
+
+        .card {
+            background: var(--card);
+            padding: 25px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+
+        .input-group {
+            display: grid;
+            grid-template-columns: 2fr 1fr 1fr auto;
+            gap: 10px;
+            align-items: end;
+        }
+
+        @media (max-width: 600px) {
+            .input-group { grid-template-columns: 1fr; }
+        }
+
+        input, select {
+            padding: 10px;
+            border: 1px solid #e2e8f0;
+            border-radius: 6px;
+            outline: none;
+        }
+
+        button {
+            background-color: var(--primary);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: opacity 0.2s;
+        }
+
+        button:hover { opacity: 0.9; }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 20px;
+        }
+
+        th {
+            text-align: left;
+            border-bottom: 2px solid #f1f5f9;
+            padding: 12px;
+        }
+
+        td {
+            padding: 12px;
+            border-bottom: 1px solid #f1f5f9;
+        }
+
+        .btn-delete {
+            background-color: var(--danger);
+            padding: 5px 10px;
+            font-size: 12px;
+        }
+
+        .total-section {
+            font-size: 1.2rem;
+            font-weight: bold;
+            text-align: right;
+            margin-top: 15px;
+            color: var(--primary);
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>💸 Organizador de Contas</h1>
+        <p>Planeje seus meses com facilidade</p>
+    </header>
+
+    <div class="card">
+        <h3>Nova Dívida / Gasto</h3>
+        <div class="input-group">
+            <div>
+                <label>Motivo</label><br>
+                <input type="text" id="motivo" placeholder="Ex: Aluguel" style="width: 100%;">
+            </div>
+            <div>
+                <label>Valor (R$)</label><br>
+                <input type="number" id="valor" placeholder="0.00" style="width: 100%;">
+            </div>
+            <div>
+                <label>Mês</label><br>
+                <select id="mes" style="width: 100%;">
+                    <option value="Janeiro">Janeiro</option>
+                    <option value="Fevereiro">Fevereiro</option>
+                    <option value="Março">Março</option>
+                    <option value="Abril">Abril</option>
+                    <option value="Maio">Maio</option>
+                    <option value="Junho">Junho</option>
+                    <option value="Julho">Julho</option>
+                    <option value="Agosto">Agosto</option>
+                    <option value="Setembro">Setembro</option>
+                    <option value="Outubro">Outubro</option>
+                    <option value="Novembro">Novembro</option>
+                    <option value="Dezembro">Dezembro</option>
+                </select>
+            </div>
+            <button onclick="adicionarDivida()">Adicionar</button>
+        </div>
+    </div>
+
+    <div class="card">
+        <h3>Filtrar por Mês</h3>
+        <select id="filtroMes" onchange="atualizarTabela()" style="margin-bottom: 10px; width: 200px;">
+            <option value="Todos">Todos os meses</option>
+            <option value="Janeiro">Janeiro</option>
+            <option value="Fevereiro">Fevereiro</option>
+            <option value="Março">Março</option>
+            <option value="Abril">Abril</option>
+            <option value="Maio">Maio</option>
+            <option value="Junho">Junho</option>
+            <option value="Julho">Julho</option>
+            <option value="Agosto">Agosto</option>
+            <option value="Setembro">Setembro</option>
+            <option value="Outubro">Outubro</option>
+            <option value="Novembro">Novembro</option>
+            <option value="Dezembro">Dezembro</option>
+        </select>
+
+        <table>
+            <thead>
+                <tr>
+                    <th>Motivo</th>
+                    <th>Mês</th>
+                    <th>Valor</th>
+                    <th>Ação</th>
+                </tr>
+            </thead>
+            <tbody id="listaDividas"></tbody>
+        </table>
+        <div class="total-section" id="totalValor">Total: R$ 0,00</div>
+    </div>
+</div>
+
+<script>
+    let dividas = JSON.parse(localStorage.getItem('minhasDividas')) || [];
+
+    function adicionarDivida() {
+        const motivo = document.getElementById('motivo').value;
+        const valor = parseFloat(document.getElementById('valor').value);
+        const mes = document.getElementById('mes').value;
+
+        if (!motivo || !valor) {
+            alert("Preencha todos os campos!");
+            return;
+        }
+
+        const novaDivida = {
+            id: Date.now(),
+            motivo,
+            valor,
+            mes
+        };
+
+        dividas.push(novaDivida);
+        salvarEDesenhar();
+        
+        // Limpar campos
+        document.getElementById('motivo').value = '';
+        document.getElementById('valor').value = '';
+    }
+
+    function deletarDivida(id) {
+        dividas = dividas.filter(d => d.id !== id);
+        salvarEDesenhar();
+    }
+
+    function salvarEDesenhar() {
+        localStorage.setItem('minhasDividas', JSON.stringify(dividas));
+        atualizarTabela();
+    }
+
+    function atualizarTabela() {
+        const filtro = document.getElementById('filtroMes').value;
+        const lista = document.getElementById('listaDividas');
+        lista.innerHTML = '';
+        
+        let total = 0;
+
+        const dividasFiltradas = filtro === 'Todos' 
+            ? dividas 
+            : dividas.filter(d => d.mes === filtro);
+
+        dividasFiltradas.forEach(d => {
+            total += d.valor;
+            lista.innerHTML += `
+                <tr>
+                    <td>${d.motivo}</td>
+                    <td>${d.mes}</td>
+                    <td>R$ ${d.valor.toLocaleString('pt-BR', {minimumFractionDigits: 2})}</td>
+                    <td><button class="btn-delete" onclick="deletarDivida(${d.id})">Excluir</button></td>
+                </tr>
+            `;
+        });
+
+        document.getElementById('totalValor').innerText = `Total: R$ ${total.toLocaleString('pt-BR', {minimumFractionDigits: 2})}`;
+    }
+
+    // Iniciar tabela ao carregar
+    atualizarTabela();
+</script>
+
+</body>
+</html>
