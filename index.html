@@ -1,0 +1,424 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Jogo da Galera</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;min-height:100vh;font-family:system-ui,sans-serif;background:#1b1440;color:#fff;text-align:center}
+main{max-width:640px;margin:0 auto;padding:16px}
+h1{margin:8px 0;font-size:2rem}h2{margin:10px 0}
+.card{background:#2c2266;border-radius:18px;padding:16px;margin:12px 0}
+button{font:inherit;font-weight:700;border:0;border-radius:14px;padding:14px;margin:5px;background:#ffd23f;color:#1b1440;cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.45}button.sel{outline:4px solid #4ade80}
+.full{display:block;width:100%;margin:8px 0}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}.grid button{margin:0;min-height:64px}
+input{font:inherit;width:100%;padding:14px;border-radius:12px;border:0;text-align:center}
+.av{display:inline-flex;align-items:center;justify-content:center;width:54px;height:54px;border-radius:50%;font-size:30px;position:relative;vertical-align:middle}
+.av i{position:absolute;top:-13px;font-style:normal;font-size:22px}
+.players{display:flex;flex-wrap:wrap;justify-content:center;gap:14px;padding-top:12px}
+.players div{font-size:.85rem;min-width:70px}
+.pick button{background:#453894;font-size:26px;padding:8px 12px}
+.color{width:40px;height:40px;border-radius:50%}
+.big{font-size:96px;line-height:1.2}.role{font-size:2.2rem;font-weight:900}
+.imp{color:#ff5d6c}.crew{color:#4ade80}
+canvas{background:#fff;border-radius:12px;width:100%;aspect-ratio:1;touch-action:none}
+#qr{background:#fff;padding:12px;display:inline-block;border-radius:12px;min-width:60px}
+.timer{font-size:1.6rem;font-weight:900;color:#ffd23f}
+.pad{width:100%;height:45vh;font-size:2rem}
+small{opacity:.75;word-break:break-all}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/peerjs@1.5.4/dist/peerjs.min.js"></script>
+<script>
+"use strict";
+/* ========== CONTEÚDO (pode editar e adicionar à vontade) ========== */
+const PALAVRAS_IMPOSTOR=[["🍕","Pizza","Comida"],["🍦","Sorvete","Comida"],["🍉","Melancia","Fruta"],["🍍","Abacaxi","Fruta"],["🦁","Leão","Animal"],["🐧","Pinguim","Animal"],["🐘","Elefante","Animal"],["🏖️","Praia","Lugar"],["🏥","Hospital","Lugar"],["🏫","Escola","Lugar"],["✈️","Avião","Transporte"],["🚲","Bicicleta","Transporte"],["⚽","Futebol","Esporte"],["🏄","Surfe","Esporte"],["🎸","Violão","Objeto"],["☂️","Guarda-chuva","Objeto"],["📱","Celular","Objeto"],["🎂","Aniversário","Festa"]];
+const DESENHOS=["Gato","Casa","Sol","Árvore","Carro","Peixe","Bola","Flor","Óculos","Barco","Avião","Cobra","Bolo","Guarda-chuva","Bicicleta","Elefante","Lua","Pizza","Chapéu","Relógio","Coração","Foguete","Sorvete","Borboleta","Escada","Chave","Montanha","Aranha"];
+/* A 1ª alternativa é sempre a certa (o jogo embaralha) */
+const QUIZ=[["Qual é a capital do Brasil?","Brasília","Rio de Janeiro","São Paulo","Salvador"],["Quantos lados tem um hexágono?","6","5","7","8"],["Qual é o maior planeta do Sistema Solar?","Júpiter","Saturno","Terra","Netuno"],["Qual animal é um mamífero?","Golfinho","Tubarão","Jacaré","Pinguim"],["Em que continente fica o Egito?","África","Ásia","Europa","Oceania"],["Qual é a capital de Pernambuco?","Recife","Olinda","Caruaru","Natal"],["Quantos minutos há em 3 horas?","180","120","160","200"],["Qual gás as plantas absorvem do ar?","Gás carbônico","Hélio","Hidrogênio","Neônio"],["Qual é o maior oceano?","Pacífico","Atlântico","Índico","Ártico"],["Quantas cordas tem um violão comum?","6","4","5","7"]];
+const EMOJIS=[["🐶🔥","Cachorro-quente","Churrasco","Cão de guarda","Canil"],["🌧️🏹","Arco-íris","Tempestade","Flechada","Guarda-chuva"],["⭐🐟","Estrela-do-mar","Peixe-espada","Aquário","Sereia"],["🥔🍟","Batata frita","Purê","Pastel","Mandioca"],["🐝🍯","Mel","Açúcar","Geleia","Própolis"],["🌙🍯","Lua de mel","Noite doce","Eclipse","Pão de mel"],["🦷🧚","Fada do dente","Dentista","Anjo","Bruxa"],["👁️💧","Lágrima","Colírio","Chuva","Piscina"],["🍍🏠","Casa do abacaxi","Feira","Sítio","Cozinha"],["🐴💪","Cavalo de força","Rodeio","Academia","Carroça"]];
+const PROVAVEL=["dormir no meio da festa?","ficar famoso?","chegar atrasado no próprio casamento?","sobreviver a um apocalipse zumbi?","gastar todo o salário em um dia?","rir na hora errada?","esquecer o aniversário de um amigo?","virar milionário?","se perder mesmo usando GPS?","comer o último pedaço sem perguntar?"];
+const CORES_NOMES=[["VERMELHO","#ff4d4d"],["AZUL","#3b82f6"],["VERDE","#22c55e"],["AMARELO","#facc15"]];
+const BICHOS=["🐵","🐶","🐱","🦊","🐸","🐼","🦁","🐯","🐷","🐔","👽","🤖","👻","🦄","🐙","🤠"];
+const CHAPEUS=["","🎩","👑","🧢","🎓","🎀","⛑️","🌸"];
+const FUNDOS=["#ef4444","#3b82f6","#22c55e","#a855f7","#f97316","#ec4899","#14b8a6","#64748b"];
+const JOGOS={impostor:["🕵️ Impostor","Descubra quem não sabe a palavra."],desenho:["🎨 Desenhe e Adivinhe","Um desenha, os outros adivinham."],quiz:["🧠 Quiz","Responda certo e rápido."],emoji:["🧩 Charada de Emojis","O que os emojis querem dizer?"],conta:["➗ Conta Rápida","Resolva antes dos outros."],cor:["🌈 Cor Certa","Toque na COR da letra, não na palavra."],reflexo:["⚡ Reflexo","Toque só quando ficar verde."],toque:["👆 Dedo Nervoso","Toque o máximo que puder."],provavel:["🤔 Quem é mais provável?","Vote. Ganha quem votar com a maioria."]};
+const RODADAS=8, MINIMO=3, PREFIXO="jogogalera-v1-";
+
+/* ========== UTILIDADES ========== */
+const app=document.getElementById("app");
+const rnd=n=>Math.floor(Math.random()*n), pick=a=>a[rnd(a.length)];
+const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=rnd(i+1);[a[i],a[j]]=[a[j],a[i]]}return a};
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const avatar=a=>`<span class="av" style="background:${FUNDOS[a.f]||FUNDOS[0]}">${BICHOS[a.b]||BICHOS[0]}<i>${CHAPEUS[a.c]||""}</i></span>`;
+const $=s=>app.querySelector(s);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+function on(sel,fn){app.querySelectorAll(sel).forEach(el=>el.onclick=()=>fn(el))}
+function awake(){try{navigator.wakeLock&&navigator.wakeLock.request("screen").catch(()=>{})}catch(e){}}
+
+/* ========== DESENHO ========== */
+function paint(cv,s){const g=cv.getContext("2d");g.lineCap="round";g.lineWidth=s.w;g.strokeStyle=s.c;g.beginPath();g.moveTo(s.a[0],s.a[1]);g.lineTo(s.b[0],s.b[1]);g.stroke()}
+
+/* ========== TELA (igual para telão e celular) ========== */
+let send=()=>{}, curKey=null, deadline=0, localTimers=[], strokes=[], isHostPlayer=false;
+setInterval(()=>{const t=$(".timer");if(t)t.textContent=deadline?"⏱ "+Math.max(0,Math.ceil((deadline-Date.now())/1000)):""},200);
+function clearLocal(){localTimers.forEach(clearTimeout);localTimers=[]}
+
+function show(v){
+  deadline=v.ms?Date.now()+v.ms:0;
+  if(v.key===curKey){const s=$("#status");if(s)s.innerHTML=v.status||"";const l=$("#lobby");if(l)l.innerHTML=v.list||"";const b=$("#start");if(b)b.disabled=!v.canStart;return}
+  curKey=v.key;clearLocal();
+  let h=v.round?`<small>Rodada ${v.round} de ${RODADAS}</small>`:"";
+  if(v.title)h+=`<h2>${v.title}</h2>`;
+  h+=`<div class="timer"></div>${v.html||""}`;
+  if(v.options)h+=`<div class="grid">${v.options.map((o,i)=>`<button data-o="${i}">${o}</button>`).join("")}</div>`;
+  if(v.canvas)h+=`<canvas width="500" height="500"></canvas>`;
+  if(v.canvas==="draw")h+=`<div>${["#111","#ef4444","#3b82f6","#22c55e","#facc15","#92400e"].map(c=>`<button class="color" data-c="${c}" style="background:${c}"></button>`).join("")}<button data-c="#fff">🧽</button><button id="clear">🗑️</button></div>`;
+  if(v.options&&v.canvas==="view")h=h.replace(/(<div class="grid">.*<\/div>)(<canvas.*<\/canvas>)/s,"$2<br>$1");
+  if(v.list!==undefined)h+=`<div id="lobby">${v.list}</div>`;
+  h+=`<p id="status">${v.status||""}</p>`;
+  if(v.button)h+=`<button class="full" id="next">${v.button}</button>`;
+  if(v.start)h+=`<button class="full" id="start" ${v.canStart?"":"disabled"}>▶️ Começar o jogo</button>`;
+  app.innerHTML=h;
+
+  on("[data-o]",el=>{app.querySelectorAll("[data-o]").forEach(b=>b.disabled=true);el.classList.add("sel");el.disabled=false;send({t:"answer",key:v.key,v:+el.dataset.o})});
+  on("#next",()=>send({t:"next",key:v.key}));
+  on("#start",()=>send({t:"start"}));
+  const cv=$("canvas");
+  if(cv){strokes=v.strokes?[...v.strokes]:strokes;strokes.forEach(s=>paint(cv,s))}
+  if(v.canvas==="draw")setupDraw(cv,v.key);
+  if(v.reflex)setupReflex(v);
+  if(v.tap)setupTap(v);
+}
+function setupDraw(cv,key){
+  let color="#111",last=null;
+  on("[data-c]",el=>color=el.dataset.c);
+  on("#clear",()=>{cv.getContext("2d").clearRect(0,0,500,500);strokes=[];send({t:"clear",key})});
+  const pos=e=>{const r=cv.getBoundingClientRect();return[Math.round((e.clientX-r.left)*500/r.width),Math.round((e.clientY-r.top)*500/r.height)]};
+  const line=(a,b)=>{const s={a,b,c:color,w:color==="#fff"?30:7};paint(cv,s);strokes.push(s);send({t:"stroke",key,s})};
+  cv.onpointerdown=e=>{cv.setPointerCapture(e.pointerId);last=pos(e);line(last,last)};
+  cv.onpointermove=e=>{if(!last)return;const p=pos(e);if(Math.hypot(p[0]-last[0],p[1]-last[1])<4)return;line(last,p);last=p};
+  cv.onpointerup=cv.onpointercancel=()=>last=null;
+}
+function setupReflex(v){
+  const b=document.createElement("button");b.className="pad";b.style.background="#ef4444";b.textContent="Espere...";$("#status").before(b);
+  let green=0,done=false;
+  const finish=ms=>{if(done)return;done=true;b.disabled=true;b.textContent=ms<0?"Cedo demais! 😅":ms+" ms";send({t:"answer",key:v.key,v:ms})};
+  localTimers.push(setTimeout(()=>{if(!done){green=performance.now();b.style.background="#22c55e";b.textContent="TOQUE!"}},v.reflex));
+  b.onpointerdown=()=>finish(green?Math.round(performance.now()-green):-1);
+}
+function setupTap(v){
+  const b=document.createElement("button");b.className="pad";b.disabled=true;b.textContent="Prepare-se...";$("#status").before(b);
+  let n=0;
+  b.onpointerdown=()=>{if(!b.disabled)b.textContent=++n};
+  localTimers.push(setTimeout(()=>{b.disabled=false;b.textContent="TOQUE!"},2000));
+  localTimers.push(setTimeout(()=>{b.disabled=true;send({t:"answer",key:v.key,v:n})},9000));
+}
+
+/* ========== ANFITRIÃO (controla a partida) ========== */
+function startHost(){
+  const code=Array.from({length:5},()=>pick([..."ABCDEFGHJKLMNPQRSTUVWXYZ23456789"])).join("");
+  const url=location.href.split(/[?#]/)[0]+"?sala="+code;
+  const players=new Map();  // id -> {id,name,av,score,send,online}
+  let phase="lobby",editing=false,queue=[],round=0,R=null,timer=null,seq=0,hostLocal=null;
+  app.innerHTML="<h2>Criando a sala...</h2>";
+  const peer=new Peer(PREFIXO+code);
+  peer.on("error",e=>{if(!players.size)app.innerHTML=`<h2>Não consegui criar a sala</h2><p>Verifique a internet e recarregue a página.</p><small>${esc(e.type)}</small>`});
+  peer.on("disconnected",()=>setTimeout(()=>{if(!peer.destroyed)peer.reconnect()},1500));
+  peer.on("open",()=>{awake();broadcast()});
+  peer.on("connection",c=>{
+    let id=null;
+    c.on("data",m=>{
+      if(m.t==="join"){id=String(m.id);if(!join(id,m,x=>{if(c.open)c.send(x)}))id=null;else players.get(id).conn=c}
+      else if(id)receive(id,m)});
+    c.on("close",()=>{const p=players.get(id);if(p&&p.conn===c){p.online=false;broadcast();checkAll()}});
+  });
+  window.addEventListener("beforeunload",e=>{e.preventDefault();e.returnValue=""});
+
+  function join(id,m,out){
+    let p=players.get(id);
+    if(!p){
+      if(players.size>=16){out({t:"full"});return false}
+      p={id,score:0};players.set(id,p);
+    }
+    const a=m.av||{};
+    p.name=String(m.name||"Jogador").slice(0,14);
+    p.av={b:a.b|0,f:a.f|0,c:a.c|0};p.send=out;p.online=true;p.key=null;
+    broadcast();return true;
+  }
+  const active=()=>[...players.values()].filter(p=>p.online);
+  const tag=p=>`${avatar(p.av)} <b>${esc(p.name)}</b>`;
+  const list=()=>`<div class="players">${[...players.values()].map(p=>`<div>${avatar(p.av)}<br>${esc(p.name)}${p.online?"":" 💤"}</div>`).join("")}</div>`;
+  const ranking=()=>[...players.values()].sort((a,b)=>b.score-a.score).map((p,i)=>`<div class="card">${["🥇","🥈","🥉"][i]||i+1+"º"} ${tag(p)} — ${p.score} pts</div>`).join("");
+
+  /* Monta o que cada pessoa vê. id=null é o telão. */
+  function view(id){
+    const base={key:phase+"-"+seq,round:phase==="lobby"||phase==="end"?0:round,ms:R&&R.end?Math.max(0,R.end-Date.now()):0};
+    const isHost=id===null||(hostLocal&&id===hostLocal);
+    if(phase==="lobby"){
+      const n=active().length;
+      return Object.assign(base,{title:"🎉 Jogo da Galera",
+        html:isHost?`<p>Aponte a câmera do celular:</p><div id="qr"></div><p>Sala <b>${code}</b><br><small>${esc(url)}</small></p>${hostLocal?"":'<button id="me">📱 Jogar neste aparelho também</button>'}`:"<p>Você entrou! Aguarde o anfitrião começar.</p>",
+        list:list(),status:n<MINIMO?`Faltam ${MINIMO-n} jogador(es)`:`${n} jogadores prontos`,start:isHost,canStart:n>=MINIMO});
+    }
+    if(phase==="intro")return Object.assign(base,{title:JOGOS[R.type][0],html:`<div class="card">${JOGOS[R.type][1]}</div>`});
+    if(phase==="play")return Object.assign(base,R.view(id),{status:R.status()},isHost&&R.button?{button:R.button}:{});
+    if(phase==="result")return Object.assign(base,{title:"Resultado",html:R.result+"<h2>Placar</h2>"+ranking(),button:isHost?(round<RODADAS?"Próxima rodada ➡️":"Ver campeão 🏆"):null});
+    const top=Math.max(0,...[...players.values()].map(p=>p.score));
+    return Object.assign(base,{title:"🏆 Fim de jogo!",html:[...players.values()].filter(p=>p.score===top).map(p=>`<div class="big">👑</div><h1>${tag(p)}</h1>`).join("")+ranking(),button:isHost?"Jogar de novo 🔁":null});
+  }
+  function broadcast(){
+    for(const p of players.values())if(p.online)p.send({t:"view",v:view(p.id)});
+    if(editing)return;
+    if(!hostLocal){
+      show(view(null));
+      if(phase==="lobby")hostExtras();
+    }else if(phase==="lobby")hostExtras();
+  }
+  function hostExtras(){
+    const q=$("#qr");
+    if(q&&!q.childNodes.length){if(window.QRCode)new QRCode(q,{text:url,width:220,height:220});else q.textContent="Use o link abaixo"}
+    on("#me",()=>{
+      send=()=>{};editing=true;
+      profile(pf=>{editing=false;
+        hostLocal="anfitriao";isHostPlayer=true;curKey=null;
+        send=m=>receive(hostLocal,m);
+        join(hostLocal,pf,x=>{if(x.t==="view"){show(x.v);if(phase==="lobby")setTimeout(hostExtras)}else handleExtra(x)});
+      });
+    });
+    if(!hostLocal)send=m=>receive(null,m);
+  }
+
+  function setTimer(ms,fn){clearTimeout(timer);R.end=ms?Date.now()+ms:0;if(ms)timer=setTimeout(fn,ms)}
+  function newPhase(p){phase=p;seq++}
+
+  function receive(id,m){
+    const host=id===null||id===hostLocal;
+    if(m.t==="start"&&host&&phase==="lobby"&&active().length>=MINIMO){
+      for(const p of players.values())p.score=0;
+      const extras=shuffle(Object.keys(JOGOS).filter(k=>k!=="impostor"&&k!=="desenho")).slice(0,RODADAS-2);
+      queue=shuffle(["impostor","desenho",...extras]);round=0;nextRound();return;
+    }
+    if(m.key!==phase+"-"+seq)return;
+    if(m.t==="next"&&host){
+      if(phase==="result")round<RODADAS?nextRound():(newPhase("end"),R=null,broadcast());
+      else if(phase==="end"){newPhase("lobby");broadcast()}
+      else if(phase==="play"&&R.button)R.press();
+    }else if(phase==="play"&&id&&players.has(id)){
+      if(m.t==="answer")R.answer(id,m.v);
+      if((m.t==="stroke"||m.t==="clear")&&id===R.drawer){
+        if(m.t==="clear")R.strokes.length=0;else R.strokes.push(m.s);
+        for(const p of players.values())if(p.online&&p.id!==id)p.send(m);
+        if(!hostLocal)handleExtra(m);
+      }
+    }
+  }
+  function nextRound(){
+    round++;strokes=[];
+    R={type:queue[round-1],answers:new Map(),times:new Map(),end:0};
+    newPhase("intro");setTimer(4000,play);broadcast();
+  }
+  function play(){
+    strokes=[];newPhase("play");
+    MAKE[R.type]();broadcast();
+  }
+  /* termina quando todos que precisam responder já responderam */
+  function checkAll(){
+    if(phase!=="play"||!R.who)return;
+    const need=R.who().filter(i=>players.get(i).online);
+    if(need.length&&need.every(i=>R.answers.has(i)))R.finish();
+  }
+  function end(result){clearTimeout(timer);R.end=0;R.result=result;newPhase("result");broadcast()}
+  const add=(id,n)=>{const p=players.get(id);if(p)p.score+=n};
+  const gains=g=>g.length?g.sort((a,b)=>b[1]-a[1]).map(([i,n])=>`<div>${tag(players.get(i))} +${n}</div>`).join(""):"<p>Ninguém pontuou 😬</p>";
+
+  /* Modelo comum: responder dentro do tempo */
+  function basic(ms,who,makeView,score){
+    R.who=()=>who;
+    R.view=id=>{
+      const v=makeView(id);
+      if(id&&R.answers.has(id)){delete v.options;delete v.reflex;delete v.tap;v.html=(v.html||"")+"<p>✅ Resposta enviada</p>"}
+      if(!id||!who.includes(id)){delete v.options;delete v.reflex;delete v.tap}
+      return v};
+    R.status=()=>`${R.answers.size}/${who.filter(i=>players.get(i).online).length} responderam`;
+    R.answer=(id,v)=>{
+      if(!who.includes(id)||R.answers.has(id)||!Number.isFinite(v))return;
+      R.answers.set(id,v);R.times.set(id,Math.max(0,R.end-Date.now())/ms);
+      broadcast();checkAll()};
+    R.finish=()=>score();
+    setTimer(ms,()=>R.finish());
+  }
+  function choice(ms,question,options,right,who){
+    who=who||active().map(p=>p.id);
+    basic(ms,who,id=>({title:JOGOS[R.type][0],html:question,options:id&&who.includes(id)?options.map(esc):undefined}),()=>{
+      const g=[];
+      for(const[i,v]of R.answers)if(v===right){const n=100+Math.round(100*R.times.get(i));add(i,n);g.push([i,n])}
+      if(R.drawer&&g.length){const n=50*g.length;add(R.drawer,n);g.push([R.drawer,n])}
+      end(`<div class="card">Resposta: <b>${esc(options[right])}</b></div>`+gains(g));
+    });
+  }
+  function mixed(correct,wrong){const o=shuffle([correct,...wrong]);return[o,o.indexOf(correct)]}
+  function fromList(list,ms,head){const q=pick(list),[o,r]=mixed(q[1],q.slice(2));choice(ms,head(q[0]),o,r)}
+
+  const MAKE={
+    quiz:()=>fromList(QUIZ,20000,q=>`<div class="card"><h2>${q}</h2></div>`),
+    emoji:()=>fromList(EMOJIS,20000,q=>`<div class="big">${q}</div>`),
+    conta(){
+      const a=11+rnd(30),b=3+rnd(9),c=2+rnd(20),ans=a+b*c;
+      const[o,r]=mixed(String(ans),shuffle([ans+10,ans-b,(a+b)*c,ans+2,ans-10]).filter((x,i,s)=>x!==ans&&s.indexOf(x)===i).slice(0,3).map(String));
+      choice(20000,`<div class="card"><h1>${a} + ${b} × ${c}</h1></div>`,o,r);
+    },
+    cor(){
+      const word=pick(CORES_NOMES),ink=pick(CORES_NOMES.filter(x=>x!==word));
+      const[o,r]=mixed(ink[0],CORES_NOMES.filter(x=>x!==ink).map(x=>x[0]));
+      choice(10000,`<p>Qual é a COR da letra?</p><div class="card role" style="color:${ink[1]}">${word[0]}</div>`,o,r);
+    },
+    desenho(){
+      const ids=active().map(p=>p.id);R.drawer=pick(ids);R.strokes=[];
+      const word=pick(DESENHOS),[o,r]=mixed(word,shuffle(DESENHOS.filter(x=>x!==word)).slice(0,3));
+      const who=ids.filter(i=>i!==R.drawer);
+      choice(60000,"",o,r,who);
+      const inner=R.view;
+      R.view=id=>{
+        if(id===R.drawer)return{title:`Desenhe: ${word.toUpperCase()}`,html:"<p>Sem letras nem números!</p>",canvas:"draw",strokes:R.strokes};
+        return Object.assign(inner(id),{html:`<p>${tag(players.get(R.drawer))} está desenhando${R.answers.has(id)?"<br>✅ Resposta enviada":""}</p>`,canvas:"view",strokes:R.strokes})};
+    },
+    impostor(){
+      const ids=active().map(p=>p.id),imp=pick(ids),[img,word,cat]=pick(PALAVRAS_IMPOSTOR);
+      let voting=false;
+      R.view=id=>{
+        if(voting){
+          const others=ids.filter(i=>i!==id);
+          const v={title:"🗳️ Votação",html:"<p>Quem é o impostor?</p>"};
+          if(id&&ids.includes(id)){
+            if(R.answers.has(id))v.html="<p>✅ Voto registrado</p>";
+            else v.options=others.map(i=>tag(players.get(i)));
+          }
+          return v;
+        }
+        if(!id||!ids.includes(id))return{title:"🕵️ Impostor",html:`<div class="card">Cada um diz <b>uma dica</b> sobre a palavra, sem falar a palavra. Depois abram a votação.</div>`};
+        return{title:"🕵️ Impostor",html:id===imp
+          ?`<div class="card"><div class="role imp">IMPOSTOR</div><div class="big">🤫</div><p>Você não sabe a palavra. Disfarce!<br>Categoria: <b>${cat}</b></p></div>`
+          :`<div class="card"><div class="role crew">TRIPULANTE</div><div class="big">${img}</div><h1>${word}</h1></div>`};
+      };
+      R.button="🗳️ Abrir votação";R.status=()=>"Conversem e deem as dicas!";
+      R.press=()=>{
+        voting=true;R.button=null;newPhase("play");
+        R.who=()=>ids;R.status=()=>`${R.answers.size} voto(s)`;
+        R.answer=(id,v)=>{
+          const others=ids.filter(i=>i!==id);
+          if(!ids.includes(id)||R.answers.has(id)||!others[v])return;
+          R.answers.set(id,others[v]);broadcast();checkAll()};
+        R.finish=()=>{
+          const count={};for(const t of R.answers.values())count[t]=(count[t]||0)+1;
+          const max=Math.max(0,...Object.values(count));
+          const top=Object.keys(count).filter(i=>count[i]===max);
+          const caught=top.length===1&&top[0]===imp,g=[];
+          for(const[i,t]of R.answers)if(i!==imp&&t===imp){add(i,150);g.push([i,150])}
+          if(!caught){add(imp,300);g.push([imp,300])}
+          end(`<div class="card">O impostor era ${tag(players.get(imp))}<br>A palavra era ${img} <b>${word}</b><h2>${caught?"Os tripulantes pegaram! ✅":"O impostor escapou! 😈"}</h2></div>`+gains(g));
+        };
+        setTimer(45000,()=>R.finish());broadcast();
+      };
+      setTimer(180000,()=>R.press());
+    },
+    reflexo(){
+      const delay=2000+rnd(4000),ids=active().map(p=>p.id);
+      basic(delay+4000,ids,()=>({title:JOGOS.reflexo[0],reflex:delay}),()=>{
+        const g=[...R.answers].filter(x=>x[1]>=0).sort((a,b)=>a[1]-b[1]).map(([i,ms],k)=>{const n=Math.max(40,200-40*k);add(i,n);return[i,n]});
+        const best=[...R.answers.values()].filter(x=>x>=0).sort((a,b)=>a-b)[0];
+        end((best!==undefined?`<div class="card">Mais rápido: <b>${best} ms</b></div>`:"")+gains(g));
+      });
+    },
+    toque(){
+      const ids=active().map(p=>p.id);
+      basic(12000,ids,()=>({title:JOGOS.toque[0],tap:true}),()=>{
+        const sorted=[...R.answers].filter(x=>x[1]>0).sort((a,b)=>b[1]-a[1]);
+        const g=sorted.map(([i],k)=>{const n=Math.max(40,200-40*k);add(i,n);return[i,n]});
+        end((sorted[0]?`<div class="card">Recorde: <b>${Math.min(sorted[0][1],200)} toques</b></div>`:"")+gains(g));
+      });
+    },
+    provavel(){
+      const ids=active().map(p=>p.id),q=pick(PROVAVEL);
+      basic(30000,ids,id=>({title:`Quem é mais provável ${q}`,options:id&&ids.includes(id)?ids.map(i=>tag(players.get(i))):undefined}),()=>{
+        const count={};for(const v of R.answers.values())if(ids[v])count[ids[v]]=(count[ids[v]]||0)+1;
+        const max=Math.max(0,...Object.values(count)),g=[];
+        const win=Object.keys(count).filter(i=>count[i]===max);
+        for(const[i,v]of R.answers)if(win.includes(ids[v])){add(i,100);g.push([i,100])}
+        end(`<div class="card">${q}<br><br>${win.map(i=>tag(players.get(i))).join("<br>")||"Sem votos"}</div>`+gains(g));
+      });
+    }
+  };
+}
+
+/* mensagens de desenho */
+function handleExtra(m){
+  const cv=$("canvas");
+  if(m.t==="stroke"){strokes.push(m.s);if(cv)paint(cv,m.s)}
+  if(m.t==="clear"){strokes=[];if(cv)cv.getContext("2d").clearRect(0,0,500,500)}
+}
+
+/* ========== PERSONALIZAÇÃO ========== */
+function profile(done){
+  curKey=null;
+  let p;try{p=JSON.parse(store.get("perfil"))}catch(e){}
+  p=p||{name:"",av:{b:rnd(BICHOS.length),f:rnd(FUNDOS.length),c:0}};
+  app.innerHTML=`<h1>Seu avatar</h1><div id="prev" style="transform:scale(1.8);margin:36px"></div>
+  <input id="name" maxlength="14" placeholder="Seu nome" value="${esc(p.name)}">
+  <div class="card pick"><h3>Personagem</h3>${BICHOS.map((x,i)=>`<button data-b="${i}">${x}</button>`).join("")}
+  <h3>Chapéu</h3>${CHAPEUS.map((x,i)=>`<button data-h="${i}">${x||"🚫"}</button>`).join("")}
+  <h3>Cor</h3>${FUNDOS.map((x,i)=>`<button class="color" data-f="${i}" style="background:${x}"></button>`).join("")}</div>
+  <button class="full" id="go">Entrar ✔️</button>`;
+  const draw=()=>{$("#prev").innerHTML=avatar(p.av);for(const[k,a]of[["b","b"],["h","c"],["f","f"]])app.querySelectorAll(`[data-${k}]`).forEach(e=>e.classList.toggle("sel",+e.dataset[k]===p.av[a]))};
+  on("[data-b]",e=>{p.av.b=+e.dataset.b;draw()});
+  on("[data-h]",e=>{p.av.c=+e.dataset.h;draw()});
+  on("[data-f]",e=>{p.av.f=+e.dataset.f;draw()});
+  on("#go",()=>{p.name=$("#name").value.trim();if(!p.name){$("#name").focus();return}store.set("perfil",JSON.stringify(p));done(p)});
+  draw();
+}
+
+/* ========== JOGADOR (celular) ========== */
+function startPlayer(code){
+  let id=store.get("id-"+code);
+  if(!id){id=Math.random().toString(36).slice(2,10);store.set("id-"+code,id)}
+  profile(p=>{
+    awake();
+    let peer,conn,retry=null,stopped=false;
+    const msg=t=>{curKey=null;app.innerHTML=`<h2>${t}</h2><button id="re">Tentar de novo</button>`;on("#re",connect)};
+    send=m=>{if(conn&&conn.open)conn.send(m)};
+    function connect(){
+      clearTimeout(retry);retry=null;
+      if(peer)peer.destroy();
+      curKey=null;app.innerHTML="<h2>Conectando...</h2>";
+      const mine=peer=new Peer();
+      const lost=()=>{if(stopped||mine!==peer||retry)return;msg("Conexão perdida. Reconectando...<br><small>Confira se a tela do anfitrião está aberta.</small>");retry=setTimeout(connect,4000)};
+      peer.on("error",lost);
+      peer.on("open",()=>{
+        conn=mine.connect(PREFIXO+code,{reliable:true});
+        conn.on("open",()=>conn.send({t:"join",id,name:p.name,av:p.av}));
+        conn.on("data",m=>{
+          if(m.t==="view")show(m.v);
+          else if(m.t==="full"){stopped=true;msg("A sala está cheia 😢")}
+          else handleExtra(m)});
+        conn.on("close",lost);
+      });
+    }
+    document.addEventListener("visibilitychange",()=>{if(!document.hidden&&(!conn||!conn.open))connect()});
+    connect();
+  });
+}
+
+/* ========== INÍCIO ========== */
+const sala=new URLSearchParams(location.search).get("sala");
+if(!window.Peer)app.innerHTML="<h2>Sem conexão</h2><p>Abra com internet e recarregue.</p>";
+else if(sala)startPlayer(sala.toUpperCase().replace(/[^A-Z0-9]/g,""));
+else if(location.protocol==="file:")app.innerHTML="<h1>🎉 Jogo da Galera</h1><div class='card'>Para os celulares entrarem, publique este arquivo na internet primeiro (ex.: app.netlify.com/drop).</div>";
+else{app.innerHTML="<h1>🎉 Jogo da Galera</h1><button class='full' id='c'>Criar sala</button>";on("#c",startHost)}
+</script>
+</body>
+</html>
